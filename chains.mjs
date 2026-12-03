@@ -20,7 +20,7 @@ export const CHAINS = ['A', 'B'];
 // runner: pending longer than this means GitHub lost it.
 export const ZOMBIE_AFTER_S = 900;
 // createdAt is the dispatch time, so a healthy running tick is already 10+ min
-// old; with runner pick-up and the 5-minute job timeout, one still "in
+// old; with runner pick-up and the 7-minute job timeout, one still "in
 // progress" 20 min after dispatch is not coming back.
 export const RUNNING_MAX_AGE_S = 1200;
 // An `every` job runs once per SLOT_S slot: a tick pokes unless every slot this poke could land

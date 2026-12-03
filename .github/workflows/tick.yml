@@ -27,7 +27,7 @@ permissions:
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7  # 10 min wait + 7 < RUNNING_MAX_AGE_S (20 min): never taken for a zombie
     environment: tick-10m
     env:
       GH_TOKEN: ${{ github.token }}
@@ -64,7 +64,16 @@ jobs:
                 if gh run cancel "$arg" -R "$GITHUB_REPOSITORY"; then echo "chain $chain: cancelled stuck run $arg"
                 else echo "::warning::chain $chain: could not cancel stuck run $arg"; fi ;;
               dispatch)
-                gh workflow run tick.yml -R "$GITHUB_REPOSITORY" -f chain="$arg" -f dispatched_at="$(date +%s)"
+                # Retried: one HTTP 500 from GitHub broke both chains for 4 h 45 min on 2026-11-25
+                # (15:45 UTC). A dispatch GitHub made despite the error means two runs in a chain:
+                # both see the other alive and pass, and the other chain dispatches it again.
+                sent=0
+                for pause in 0 15 30 60; do
+                  sleep "$pause"
+                  if gh workflow run tick.yml -R "$GITHUB_REPOSITORY" -f chain="$arg" -f dispatched_at="$(date +%s)"; then sent=1; break; fi
+                  echo "::warning::chain $arg: dispatch failed, trying again"
+                done
+                if [ "$sent" != 1 ]; then echo "::error::chain $arg: next tick not dispatched after 4 tries"; exit 1; fi
                 echo "chain $arg: next tick dispatched" ;;
             esac
           done < plan.txt
